@@ -1,0 +1,17 @@
+{
+  "name": "jianxia-aibeat-sync",
+  "version": "0.3.0",
+  "private": true,
+  "description": "剑侠AI卡点工具 · JIANXIA AI Beat Studio",
+  "workspaces": [
+    "apps/web",
+    "apps/desktop"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace @jianxia/web",
+    "build:web": "npm run build --workspace @jianxia/web",
+    "typecheck:web": "npm run typecheck --workspace @jianxia/web",
+    "desktop": "npm run start --workspace @jianxia/desktop",
+    "desktop:dev": "npm run start:dev --workspace @jianxia/desktop"
+  }
+}

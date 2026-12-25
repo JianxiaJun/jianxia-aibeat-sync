@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jianxia-engine"
+version = "0.3.0"
+description = "JIANXIA AI Beat Studio local analysis and rendering engine"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.116",
+  "uvicorn>=0.35",
+  "python-multipart>=0.0.20",
+  "numpy>=1.26",
+  "pillow>=10",
+  "soundfile>=0.13",
+  "librosa>=0.11",
+  "torch>=2.7",
+  "torchaudio>=2.7",
+  "beat-this==1.1.0",
+  "demucs==4.0.1",
+  "scenedetect==0.6.7.1",
+  "opencv-python-headless>=4.13",
+]
+
+[project.scripts]
+jianxia-engine = "jianxia.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["jianxia*"]

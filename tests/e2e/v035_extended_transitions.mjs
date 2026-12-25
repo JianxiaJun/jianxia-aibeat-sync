@@ -1,0 +1,50 @@
+/** Production UI + real render: categorized 16-effect picker, pulse-fixed availability, and actual fadewhite render. */
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url'
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); const outDir = path.join(root, 'docs', 'screenshots'); const base = 'http://127.0.0.1:8765'
+const demoImages = fs.readdirSync(path.join(root, 'data', 'demo', 'images')).filter(n => /\.(png|jpg|jpeg|webp)$/i.test(n)).sort().map(n => path.join(root, 'data', 'demo', 'images', n))
+const chrome = spawn(process.env.JX_CHROME || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--remote-debugging-port=9360', `--user-data-dir=${path.join(os.tmpdir(), `jx-v035-trans-${Date.now()}`)}`, '--window-size=1600,1000', 'about:blank'], { stdio: 'ignore' })
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+async function target() { for (let i = 0; i < 80; i++) { try { const p = (await (await fetch('http://127.0.0.1:9360/json/list')).json()).find(t => t.type === 'page'); if (p) return p } catch {} await sleep(150) } throw new Error('no chrome') }
+const ws = new WebSocket((await target()).webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j })
+let seq = 1; const pending = new Map(); const exceptions = []
+ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.reject(new Error(m.error.message)) : p.resolve(m.result) } else if (m.method === 'Runtime.exceptionThrown') exceptions.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text) }
+const send = (method, params = {}) => new Promise((resolve, reject) => { const id = seq++; pending.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params })) })
+async function evaluate(expression) { const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value }
+async function waitFor(expression, timeout, label) { const t = Date.now(); while (Date.now() - t < timeout) { if (await evaluate(expression)) return; await sleep(160) } throw new Error('Timeout: ' + (label || expression)) }
+async function shot(name) { const r = await send('Page.captureScreenshot', { format: 'png', fromSurface: true }); fs.writeFileSync(path.join(outDir, name), Buffer.from(r.data, 'base64')); console.log('SHOT', name) }
+const report = { exceptions }
+const railBottom = () => evaluate(`(() => { const s=document.querySelector('.v35-beat-controls > .jx-rail-scroll'); s.scrollTop=s.scrollHeight; })()`)
+try {
+  await send('Runtime.enable'); await send('Page.enable'); await send('DOM.enable'); await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false }); await send('Page.navigate', { url: `${base}/` })
+  await waitFor(`!!document.querySelector('.jx-beat-guide') && !!document.querySelector('.jx-trans-more-tile')`, 30000, 'app ready'); await sleep(450)
+  // Pulse fixed uses the same extended library while keeping the seven original fixed effects as quick chips.
+  await evaluate(`document.querySelector('#refModePick').click()`); await waitFor(`getComputedStyle(document.querySelector('#refModeMenu')).display!=='none'`, 3000, 'preset menu'); await evaluate(`document.querySelector('#refModeMenu [data-ref-mode="pulse"]').click()`); await sleep(400)
+  if (!(await evaluate(`!!document.querySelector('.jx-fixed-effects')`))) { await evaluate(`document.querySelector('.jx-texture-btn[data-texture="fixed"]').click()`); await sleep(250) }
+  report.pulseFixed = await evaluate(`(() => { const chips=[...document.querySelectorAll('.jx-fixed-effects .jx-chip')]; const more=document.querySelector('.jx-fixed-effects .jx-trans-more-chip'); return {preset:document.querySelector('.ref-mode-pick .ref-mode-name')?.textContent.trim(),coreChips:chips.slice(0,-1).map(b=>b.textContent.trim()),moreInsideSameGroup:!!more,moreText:more?.textContent.replace(/\\s+/g,' ').trim(),chipCount:chips.length,pickerPresent:!!document.querySelector('#jxExtendedTransitions')} })()`)
+  await evaluate(`document.querySelector('#refModePick').click()`); await waitFor(`getComputedStyle(document.querySelector('#refModeMenu')).display!=='none'`, 3000, 'preset menu reopen'); await evaluate(`document.querySelector('#refModeMenu [data-ref-mode="classic"]').click()`); await sleep(350)
+  // Real audio + user files through production controls.
+  const audioId = await evaluate(`(() => { const s=document.querySelector('.jx-audio-select'); const o=[...s.options].find(o=>o.value==='aud_user_pure_accompaniment') || [...s.options].find(o=>o.value&&o.value!=='demo_luori_track'); return o?.value||'' })()`)
+  await evaluate(`(() => { const s=document.querySelector('.jx-audio-select'); s.value=${JSON.stringify(audioId)}; s.dispatchEvent(new Event('change',{bubbles:true})) })()`)
+  const doc = await send('DOM.getDocument', { depth: -1 }); const node = await send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: 'input[type=file][multiple]:not([webkitdirectory])' }); await send('DOM.setFileInputFiles', { nodeId: node.nodeId, files: demoImages })
+  await waitFor(`document.querySelector('.jx-analyzed')?.textContent.includes('已分析') && document.querySelector('.jx-source-meta')?.textContent.includes('6 张图片') && !document.querySelector('.jx-audio-select').disabled`, 45000, 'inputs ready'); await sleep(400)
+  await railBottom(); await sleep(250)
+  report.catalog = await evaluate(`(() => { const tiles=[...document.querySelectorAll('.jx-transitions .jx-trans-btn')]; const more=document.querySelector('.jx-transitions .jx-trans-more-tile'); return {core:tiles.slice(0,-1).map(b=>b.textContent.trim()),moreTileInsideGrid:!!more,moreText:more?.textContent.trim(),tileCount:tiles.length,expanded:more?.getAttribute('aria-expanded'),gridColumns:getComputedStyle(document.querySelector('.jx-transitions')).gridTemplateColumns} })()`)
+  await shot('73-v035-transition-grid-merged.png')
+  await evaluate(`document.querySelector('.jx-trans-more-tile').click()`); await sleep(650)
+  report.catalog.groups = await evaluate(`[...document.querySelectorAll('.jx-trans-more-group')].map(g=>({label:g.querySelector('h4')?.childNodes[0]?.textContent.trim(),items:[...g.querySelectorAll('button')].map(b=>({label:b.textContent.trim(),active:b.classList.contains('is-active'),title:b.title}))}))`)
+  report.catalog.totalExtended = report.catalog.groups.reduce((n,g)=>n+g.items.length,0); await shot('70-v035-extended-transitions.png')
+  await evaluate(`[...document.querySelectorAll('.jx-trans-more-items button')].find(b=>b.textContent.trim()==='白闪').click()`); await sleep(300)
+  report.selected = await evaluate(`({more:document.querySelector('.jx-trans-more-tile')?.textContent.trim(),active:document.querySelector('.jx-trans-more-tile')?.classList.contains('is-active'),panelDisplay:getComputedStyle(document.querySelector('#jxExtendedTransitions')).display})`)
+  await evaluate(`document.querySelector('.jx-trans-more-tile').click()`); await sleep(650); await shot('71-v035-extended-transition-selected.png')
+  await evaluate(`[...document.querySelectorAll('.jx-transitions .jx-trans-btn')].find(b=>b.textContent.trim()==='随机').click()`); await sleep(300)
+  report.randomAfterExpanded = await evaluate(`({activeCore:[...document.querySelectorAll('.jx-transitions .jx-trans-btn.is-active')].map(b=>b.textContent.trim()),panelDisplay:getComputedStyle(document.querySelector('#jxExtendedTransitions')).display,moreText:document.querySelector('.jx-trans-more-tile')?.textContent.trim(),moreClass:document.querySelector('.jx-trans-more-tile')?.className,randomTitle:document.querySelector('.jx-transitions .jx-trans-btn')?.title})`)
+  await evaluate(`document.querySelector('.jx-trans-more-tile').click()`); await waitFor(`getComputedStyle(document.querySelector('#jxExtendedTransitions')).display!=='none'`, 3000, 'panel reopen'); await sleep(500)
+  await evaluate(`[...document.querySelectorAll('.jx-trans-more-items button')].find(b=>b.textContent.trim()==='白闪').click()`); await sleep(300)
+  await evaluate(`document.querySelector('#jxGenerateBtn').click()`); await waitFor(`!!document.querySelector('.jx-result-video') || !!document.querySelector('.jx-error-box')`, 300000, 'extended transition real render'); await sleep(800)
+  const job = (await (await fetch(`${base}/api/v1/jobs?limit=1`)).json()).items[0]; const r = job.result || {}; const effects = [...new Set((r.timeline?.transitions || []).filter(t => t.duration > 0).map(t => t.effect))]
+  report.render = { id: job.id, status: job.status, error: job.error, filename: r.filename, requested: r.transition_requested, plannedEffects: effects, transitions: r.timeline?.transitions?.length, segments: r.segments, duration: r.duration, width: r.width, height: r.height, renderSeconds: r.render_seconds, renderStrategy: r.render_strategy, videoUrl: r.video_url }
+  if (r.video_url) { const head = await fetch(`${base}${r.video_url}`, { headers: { Range: 'bytes=0-1023' } }); report.outputHttp = { status: head.status, type: head.headers.get('content-type'), contentRange: head.headers.get('content-range') }; await head.body?.cancel() }
+  report.resultUi = await evaluate(`({hasVideo:!!document.querySelector('.jx-result-video'),status:document.querySelector('.ref-statusbar .sb-state')?.textContent.trim()})`); await shot('72-v035-extended-transition-result.png')
+} catch (error) { report.failure = String(error?.stack || error); try { await shot('99-v035-extended-failure.png') } catch {} }
+finally { console.log('REPORT ' + JSON.stringify(report, null, 2) + '\nEND_REPORT'); try { await send('Browser.close') } catch {}; await sleep(450); try { chrome.kill() } catch {}; ws.close(); process.exit(report.failure ? 1 : 0) }

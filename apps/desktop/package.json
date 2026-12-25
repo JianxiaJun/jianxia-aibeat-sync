@@ -1,0 +1,45 @@
+{
+  "name": "@jianxia/desktop",
+  "version": "0.3.0",
+  "private": true,
+  "description": "剑侠AI卡点工具 · Electron desktop shell",
+  "main": "main.cjs",
+  "author": "JIANXIA",
+  "scripts": {
+    "start": "node launch.cjs",
+    "start:dev": "cross-env JX_DESKTOP_DEV_URL=http://127.0.0.1:5173 node launch.cjs"
+  },
+  "build": {
+    "appId": "com.jianxia.aibeatstudio",
+    "productName": "剑侠AI卡点工具",
+    "artifactName": "Jianxia-AIBeatStudio-${version}-${arch}.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "brand-lock.cjs",
+      "desktop-prefs.cjs",
+      "assets/**"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "assets/jianxia-mark.png"
+    },
+    "extraResources": [
+      {
+        "from": "../../services/engine/jianxia",
+        "to": "jianxia-runtime/jianxia"
+      }
+    ]
+  },
+  "devDependencies": {
+    "cross-env": "^10.1.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}
