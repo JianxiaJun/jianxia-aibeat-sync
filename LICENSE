@@ -20,3 +20,32 @@
 本软件按现状提供，不作任何明示或暗示担保。因使用本软件产生的任何损失，作者不承担责任。
 
 如需商业授权，请通过 https://jianxiaym.com 联系作者。
+
+中英文条款内容一致。如有歧义，以中文文本为准。
+
+---
+
+剑侠AI卡点工具 · Personal Study License
+
+Copyright (c) 2026 剑侠君
+
+The source code of this software is provided for personal study, research, and non-commercial use only.
+
+You may:
+1. Download, read, study, and modify this source code for personal use.
+2. Run this software on your own device and process media that you have the right to use.
+
+You may not:
+1. Use this software for any commercial purpose, including but not limited to sale, rental, paid services, integration into a commercial project, advertising monetization, or offering paid processing with this software.
+2. Use this software or a modified version in a commercial product, commercial course, or commercial distribution without written permission.
+3. Remove or replace the names “剑侠AI卡点工具”, “剑侠君”, or related brand marks and then offer the software under another name.
+
+This license is not the MIT License. The MIT License allows commercial use, which conflicts with this project's requirement of personal study only and no commercial use. This repository therefore does not use MIT.
+
+Third-party components remain under their own licenses. See resources/licenses/THIRD_PARTY_NOTICES.md. Model weights are not distributed with the source repository. They are downloaded from the original publishers on first run and remain under their own licenses.
+
+This software is provided as is, without warranty of any kind, express or implied. The author is not liable for any loss arising from use of this software.
+
+For commercial licensing, contact the author at https://jianxiaym.com.
+
+The Chinese and English texts are intended to match. If they differ, the Chinese text controls.
